@@ -1,40 +1,167 @@
 import AppKit
+import NovrinKit
 import NovrinUI
-import SwiftUI
+import FloorCore
+import UniformTypeIdentifiers
 
-let emblem = Emblem(light: 0xA5BDFF, middle: 0x3554D1, dark: 0x16206B, body: Emblem.circle, marks: [
-    .init("M120 78l12 30 30 12-30 12-12 30-12-30-30-12 30-12Z"),
-])
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private(set) var documents: [DocumentWindow] = []
+    private(set) var recovery: Recovery?
+    private var waiting: [URL] = []
+    private var isReady = false
+    private var look: NSKeyValueObservation?
 
-struct RootView: View {
-    @State private var section = "home"
-    private let sections = [
-        AppSection("home", "Home", emblem: emblem, palette: .indigo),
-        AppSection("settings", "Settings", emblem: .settings, palette: .violet, atBottom: true),
-    ]
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = menu()
+        #if DEBUG
+        if Demo.runIfAsked(self) { return }
+        #endif
+        start(AppFolder(app: "Novrin Floor Plan").url)
+    }
+    /// Opens what a crash has left, then what was asked for, or else an empty plan.
+    func start(_ folder: URL, shows: Bool = true) {
+        recovery = Recovery(folder.appendingPathComponent("Recovery", isDirectory: true))
+        isReady = true
+        look = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in Task { @MainActor in self?.followLook() } }
+        let left = recovery?.left()
+        for k in left?.kept ?? [] {
+            let d = open(PlanModel(k.project), slot: k.slot, proposal: (k.path.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent } ?? "Plan") + " recovered", unsaved: true, shows: shows)
+            d.model.say("The app stopped before this was saved in a file. Please save it now.")
+        }
+        waiting.forEach { open($0) }
+        waiting = []
+        if documents.isEmpty { new(shows: shows) }
+        if let bad = left?.unreadable, !bad.isEmpty, shows { alert("One kept plan could not be read.", "It is still there, in “\(bad[0].deletingLastPathComponent().path)”.") }
+        if shows { NSApp.activate() }
+    }
 
-    var body: some View {
-        Shell(sections, current: $section) { id in
-            switch id {
-            case "settings": PageHead("Settings", note: "Nothing to set yet.").frame(maxHeight: .infinity)
-            default: IntroPage(emblem, title: "Floor Plan", tagline: "Say what the app does in one line.", features: ["First feature", "Second feature"])
-            }
+    /// The plan is light or dark like the Mac; the window around it is always dark.
+    func followLook() {
+        let light = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+        for d in documents where d.model.isLight != light { d.model.isLight = light }
+    }
+
+    // MARK: Documents
+
+    var current: DocumentWindow? { documents.first { $0.window.isKeyWindow } ?? documents.first { $0.window.isMainWindow } ?? documents.last }
+    @discardableResult func new(shows: Bool = true) -> DocumentWindow {
+        open(PlanModel(Project(), showsStart: true), shows: shows)
+    }
+    @discardableResult func open(_ model: PlanModel, url: URL? = nil, stamp: Store.Stamp? = nil, slot: String = Recovery.newSlot(), proposal: String = "Plan", unsaved: Bool = false, shows: Bool = true) -> DocumentWindow {
+        let d = DocumentWindow(model, Keeper(model, url: url, stamp: stamp, recovery: recovery, slot: slot, proposal: proposal, unsaved: unsaved))
+        d.onClose = { [weak self] d in self?.documents.removeAll { $0 === d } }
+        d.isOpenElsewhere = { [weak self, weak d] url in self?.document(url).map { $0 !== d } ?? false }
+        let last = documents.last
+        documents.append(d)
+        followLook()
+        if shows { d.show(after: last?.window) }
+        return d
+    }
+    private func document(_ url: URL) -> DocumentWindow? {
+        func id(_ u: URL) -> NSObject? { try? u.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier as? NSObject }
+        return documents.first { d in d.keeper.url.map { $0.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path || (id($0) != nil && id($0) == id(url)) } ?? false }
+    }
+    /// Nil when the file cannot be opened; it is not touched then.
+    @discardableResult func open(_ url: URL, shows: Bool = true) -> Trouble? {
+        guard isReady else { waiting.append(url); return nil }
+        if let d = document(url) { if shows { d.window.makeKeyAndOrderFront(nil) }; return nil }
+        do throws(Trouble) {
+            let (project, stamp) = try Store.load(url)
+            // An empty window that nobody has used makes room
+            let empty = documents.count == 1 && documents[0].keeper.url == nil && !documents[0].keeper.hasUnsaved ? documents[0] : nil
+            open(PlanModel(project), url: url, stamp: stamp, shows: shows)
+            empty?.window.close()
+            return nil
+        } catch {
+            if shows { alert("“\(url.lastPathComponent)” could not be opened.", error.text) }
+            return error
+        }
+    }
+    private func alert(_ title: String, _ text: String) { let a = NSAlert(); a.messageText = title; a.informativeText = text; a.runModal() }
+
+    func application(_ application: NSApplication, open urls: [URL]) { urls.filter(\.isFileURL).forEach { open($0) } }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { if documents.isEmpty { new() }; return true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        for d in documents { guard d.mayClose() else { return .terminateCancel } }
+        // Only now, when all agreed
+        documents.forEach { $0.keeper.finish() }
+        return .terminateNow
+    }
+
+    // MARK: Menu
+
+    private func menu() -> NSMenu {
+        func item(_ title: String, _ action: Selector, _ key: String = "", _ flags: NSEvent.ModifierFlags = .command) -> NSMenuItem { let i = NSMenuItem(title: title, action: action, keyEquivalent: key); i.keyEquivalentModifierMask = flags; return i }
+        let file = NSMenu(title: "File"), recent = NSMenu(title: "Open Recent"), holder = NSMenuItem(), recentItem = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
+        recent.delegate = self
+        recentItem.submenu = recent
+        for i in [item("New", #selector(newPlan), "n"), item("Open…", #selector(openPlan), "o"), recentItem, .separator(), item("Save…", #selector(savePlan), "s"), item("Save As…", #selector(savePlanAs), "s", [.command, .shift]), Command.goBack.item(), .separator(),
+                  item("Export PDF…", #selector(exportPDF), "e"), item("Export Picture of This Floor…", #selector(exportPicture), "e", [.command, .shift]), item("Export This Floor as DXF…", #selector(exportDXF)), item("Export Room List as CSV…", #selector(exportRooms)), .separator(), item("Print…", #selector(printPages), "p")] { file.addItem(i) }
+        holder.submenu = file
+        let main = MainMenu.make(app: "Novrin Floor Plan", extra: [holder] + Command.menus())
+        // The family has Edit after our menus; here it comes second, as usual on the Mac
+        if let edit = main.items.first(where: { $0.submenu?.title == "Edit" }) {
+            main.removeItem(edit)
+            main.insertItem(edit, at: 2)
+            let m = edit.submenu!
+            m.item(withTitle: "Undo")?.action = #selector(undoPlan(_:))
+            m.item(withTitle: "Redo")?.action = #selector(redoPlan(_:))
+        }
+        return main
+    }
+    /// Whether the keyboard writes text now.
+    /// Also true while a panel is in front: its keys are never meant for the plan.
+    var isTyping: Bool {
+        if let key = NSApp.keyWindow, !documents.contains(where: { $0.window === key }) { return true }
+        guard let w = current?.window else { return false }
+        return w.attachedSheet != nil || w.firstResponder is NSText
+    }
+
+    @objc func command(_ sender: NSMenuItem) { if let c = Command(rawValue: sender.tag), let d = current, c.isPossible(d.model, typing: isTyping) { c.run(d.model, d) } }
+    @objc func newPlan() { new() }
+    @objc func openPlan() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [DocumentWindow.type]
+        p.allowsMultipleSelection = true
+        if p.runModal() == .OK { p.urls.forEach { open($0) } }
+    }
+    @objc func openRecent(_ sender: NSMenuItem) { if let u = sender.representedObject as? URL { open(u) } }
+    @objc func savePlan() { current?.save() }
+    @objc func savePlanAs() { current?.saveAs() }
+    @objc func exportPDF() { current?.export(.pdf) }
+    @objc func exportPicture() { current?.export(.picture) }
+    @objc func exportDXF() { current?.export(.dxf) }
+    @objc func exportRooms() { current?.export(.rooms) }
+    @objc func printPages() { current?.printPages() }
+    @objc func undoPlan(_ sender: Any?) { if isTyping { NSApp.sendAction(Selector(("undo:")), to: nil, from: sender) } else { current?.model.undo() } }
+    @objc func redoPlan(_ sender: Any?) { if isTyping { NSApp.sendAction(Selector(("redo:")), to: nil, from: sender) } else { current?.model.redo() } }
+
+    func validateMenuItem(_ i: NSMenuItem) -> Bool {
+        guard let d = current else { return [#selector(newPlan), #selector(openPlan), #selector(openRecent(_:))].contains(i.action) }
+        // On the first page there is no plan yet
+        if d.model.showsStart, [#selector(savePlan), #selector(savePlanAs), #selector(exportPDF), #selector(exportPicture), #selector(exportDXF), #selector(exportRooms), #selector(printPages)].contains(i.action) { return false }
+        switch i.action {
+        case #selector(command(_:)):
+            guard let c = Command(rawValue: i.tag) else { return false }
+            i.state = c.isOn(d.model) == true ? .on : .off
+            return c.isPossible(d.model, typing: isTyping)
+        case #selector(undoPlan(_:)): i.title = isTyping ? "Undo" : "Undo" + (d.model.undoTitle.map { " \($0)" } ?? ""); return isTyping || d.model.undoTitle != nil || d.model.draft != nil
+        case #selector(redoPlan(_:)): i.title = isTyping ? "Redo" : "Redo" + (d.model.redoTitle.map { " \($0)" } ?? ""); return isTyping || d.model.redoTitle != nil
+        case #selector(savePlan): i.title = d.keeper.url == nil ? "Save…" : "Save"; return true
+        default: return true
         }
     }
 }
-
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
-    private lazy var window = AppWindow.make(title: "Novrin Floor Plan", content: RootView())
-
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = MainMenu.make(app: "Novrin Floor Plan")
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+extension AppDelegate: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for u in NSDocumentController.shared.recentDocumentURLs { let i = NSMenuItem(title: u.lastPathComponent, action: #selector(openRecent(_:)), keyEquivalent: ""); i.representedObject = u; i.target = self; menu.addItem(i) }
+        if menu.items.isEmpty { let i = NSMenuItem(title: "None yet", action: nil, keyEquivalent: ""); i.isEnabled = false; menu.addItem(i) }
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-IconExport.runIfAsked(emblem: emblem, palette: .indigo)
+IconExport.runIfAsked(emblem: .plan, palette: .clay)
 let delegate = AppDelegate()
 NSApplication.shared.delegate = delegate
 NSApp.setActivationPolicy(.regular)

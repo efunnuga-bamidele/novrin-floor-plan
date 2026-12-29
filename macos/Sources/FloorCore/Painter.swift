@@ -34,12 +34,14 @@ public struct Painter: Sendable {
 
     static func path(_ loops: [[V]]) -> CGPath { let p = CGMutablePath(); for l in loops { p.addLines(between: l.map(\.point)); p.closeSubpath() }; return p }
 
-    public func draw(_ f: Floor, _ shape: FloorShape, in c: CGContext, picture: CGImage? = nil, clip: CGRect? = nil) {
+    public func draw(_ f: Floor, _ shape: FloorShape, in c: CGContext, picture: CGImage? = nil, clip: CGRect? = nil, below: (Floor, FloorShape)? = nil) {
         let l = options.line
         c.setLineJoin(.round); c.setLineCap(.butt)
         var hasPicture = false
         if options.underlay, let u = f.underlay, !u.isHidden, let picture { draw(u, picture, c); hasPicture = true }
         for (i, a) in shape.rooms.enumerated() { floor(a, f.room(of: shape.rooms[i]), c, over: hasPicture) }
+        // On the floors, or their colours would hide it
+        if let below { ghost(below.0, below.1, in: c) }
         walls(f, shape, c)
         for o in f.openings { opening(o, f, c) }
         if options.things { for t in Self.sorted(f.things) where !t.isElectric { if clip == nil || clip!.intersects(Geo.box(t.corners)) { thing(t, c, l) } } }

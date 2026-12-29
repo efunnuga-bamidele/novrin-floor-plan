@@ -32,13 +32,13 @@ A wall is a straight line from `a` to `b`, its middle line, with a thickness and
 **What is a room:** each closed area between walls and columns. Not a room, but reported by the checks: gaps under 0.05 m², or narrower than about 50 mm (2 × area ÷ outline, the width of a long slit).
 
 **What is measured:**
-- **Floor area:** everything between the faces of the walls, as they are drawn. Free columns, walls that stand in the room, and rooms inside the room are taken off. The floor inside door openings and window niches is not counted. Furniture, stairs and sloping ceilings are not taken off.
+- **Floor area:** everything between the faces of the walls, as they are drawn. Free columns, walls that stand in the room, and rooms inside the room are taken off. A round column counts as a shape with 48 corners, at most 0.3 % smaller than the circle. The floor inside door openings and window niches is not counted. Furniture, stairs and sloping ceilings are not taken off.
 - **Outline length:** along all faces that bound the room, also around columns and walls that stand in it. Doors are not taken off.
 - An opening without a door does not join two rooms. To have one room, leave the wall out.
 - These are not the rules of any country for living space.
 
 **How:** exact whole numbers in units of 0.001 mm.
-1. All outlines become directed edges. Edges that cross, touch or lie on each other are split there; a crossing is rounded to the grid. This is repeated until nothing crosses any more. Directions are compared with exact 64-bit whole numbers.
+1. All outlines become directed edges. Edges that cross, touch or lie on each other are split there; a crossing is rounded to the grid, and an edge that passes through the grid cell of such a point is bent through it. This is repeated until nothing crosses any more. Directions are compared with exact 64-bit whole numbers.
 2. Faces are traced around their edges; each knows how many outlines cover it. Covered by none and closed: a room or a gap. Islands are matched to the face around them.
 3. Edges between two solid faces are dropped, so the walls are drawn as one body.
 
@@ -61,7 +61,7 @@ Each belongs to a wall, with the distance of its middle from `a`, width, height,
 
 ## Things
 
-Furniture, kitchen, bathroom, stairs, columns, plants: kind, middle, angle, width, depth, height, height above the floor, mirrored or not, name, colour. The drawings are the app's own; the sizes are usual ones and can all be changed. Columns are part of the body of the walls. **Electrical points** are a layer of their own that can be hidden; they are symbols of a fixed size, not circuits.
+Furniture, kitchen, bathroom, stairs, columns, plants: kind, middle, angle, width, depth, height, height above the floor, mirrored or not, name, colour. The drawings are the app's own; the sizes are usual ones and can all be changed. Columns are part of the body of the walls. **Things shaped like an L (corner sofa, L-stairs) count with that shape in the checks, not with the box around them. **Electrical points** are a layer of their own that can be hidden; they are symbols of a fixed size, not circuits.
 
 **Texts** have their letter height in millimetres of the building.
 
@@ -79,7 +79,7 @@ Only of the drawing, and an empty list says “Nothing found by these checks”,
 
 | Finding | Kind |
 |---|---|
-| A door hits a thing (the space it swings through, 5 mm tolerance; not things under 20 mm high or above the door) | mistake |
+| A door hits a thing (the space it swings through, 5 mm tolerance in all; not things under 20 mm high or above the door) | mistake |
 | A door hits another door, or a wall | mistake |
 | A thing is in a wall (more than 5 mm) | mistake |
 | A room has no door or opening | mistake |
@@ -91,13 +91,13 @@ Only of the drawing, and an empty list says “Nothing found by these checks”,
 
 ## Paper and export
 
-- **Print and PDF:** true to scale, 1:20 to 1:500 and ¼″ or ⅛″ to a foot. A plan that is larger than the paper goes over several pages that overlap by 10 mm, with their place in the grid; nothing is cut silently. Every page has the title block, the caution, and a **check line** of 100 mm (4 inches on US paper). Printing never scales.
-- **Picture:** PNG of the floor. **DXF:** the floor in millimetres, y up, text format R12, with layers for walls, doors, windows, things, electric, rooms, dimensions, texts. Dimensions are lines and texts there. Colours and patterns are left out.
+- **Print and PDF:** true to scale, 1:20 to 1:500 and ¼″ or ⅛″ to a foot, on A4, A3, US Letter or US Tabloid, at most 60 pages. A plan that is larger than the paper goes over several pages that overlap by 10 mm, with their place in the grid; nothing is cut silently. Every page has the title block, the caution, and a **check line** of 100 mm (4 inches on US paper). Printing never scales.
+- **Picture:** PNG of the floor with the caution on it. **DXF:** the floor in millimetres, y up, text format R12, with layers for walls, doors, windows, things, electric, rooms, dimensions, texts. Dimensions are lines and texts there. Colours and patterns are left out.
 - **Room list:** CSV with floor, name, area, outline length, in fixed units named in the heading. UTF-8 with mark; semicolon and decimal comma where the Mac uses a comma; a text that begins like a formula gets an apostrophe in front.
 
 ## 3D view
 
-Made from the plan with SceneKit: walls with their real holes, floors, simple shapes for the things. Turn around it, or walk at eye height (1.6 m). One can walk through walls. For a feeling of space only.
+Made from the plan with SceneKit: walls with their real holes, floors, simple shapes for the things. Turn around it, or walk at eye height (1.6 m). One can walk through walls. Rooms have a flat ceiling while walking and none from outside. For a feeling of space only.
 
 ## File
 
@@ -167,7 +167,7 @@ Made from the plan with SceneKit: walls with their real holes, floors, simple sh
 
 ## Limits aimed for
 
-Smooth with 300 walls and 1,000 things: finding all rooms again and checks each take a few milliseconds in the finished app.
+Smooth with 300 walls and 1,000 things: moving a wall (all rooms found again) and the checks each take under 50 ms in the finished app. Measured on an M1 Max: 11 ms, 15 ms, drawing 22 ms. `SpeedTests` prints the times.
 
 ## Later
 

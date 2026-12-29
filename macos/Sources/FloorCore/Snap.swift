@@ -8,6 +8,7 @@ public struct Catch: Sendable, Equatable {
     /// Thin lines that show why.
     public var guides: [[V]] = []
     public var anchor: Anchor?
+    public init(point: V, kind: Kind, guides: [[V]] = [], anchor: Anchor? = nil) { self.point = point; self.kind = kind; self.guides = guides; self.anchor = anchor }
 }
 public enum Snap {
     /// For the middle lines of walls. `from` is the point before, `step` the grid.

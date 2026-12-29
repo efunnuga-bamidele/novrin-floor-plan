@@ -157,3 +157,6 @@ public enum Space {
         return m
     }
 }
+extension Mesh {
+    public static func + (a: Mesh, b: Mesh) -> Mesh { var m = a; m.corners += b.corners; return m }
+}

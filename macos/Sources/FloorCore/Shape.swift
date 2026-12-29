@@ -71,6 +71,9 @@ public struct FloorShape: Sendable {
 
     public init(_ floor: Floor) { self.init(floor.solid) }
     init(_ s: Floor.Solid) {
+        // What is no number, or beyond all limits, cannot be put on the grid; the plan is refused after this
+        func ok(_ p: V) -> Bool { abs(p.x) < 1e10 && abs(p.y) < 1e10 }
+        guard s.walls.allSatisfy({ ok($0.a) && ok($0.b) && abs($0.thickness) < 1e10 }), s.columns.allSatisfy({ $0.footprint.allSatisfy(ok) }) else { hasFailed = true; return }
         let (shapes, fills) = Self.shapes(s.walls)
         walls = shapes
         self.fills = fills

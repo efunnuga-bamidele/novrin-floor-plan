@@ -23,6 +23,12 @@ extension Project {
         return said
     }
 }
+extension Project {
+    /// The shapes of a plan that is settled already; floors that are as in `old` are not worked out again.
+    public func shapes(like old: Project? = nil, _ known: [Int: FloorShape] = [:]) -> [Int: FloorShape] {
+        Dictionary(uniqueKeysWithValues: floors.map { f in (f.id, old?.floor(f.id)?.solid == f.solid ? known[f.id] ?? FloorShape(f) : FloorShape(f)) })
+    }
+}
 extension Floor {
     mutating func dropLoose() -> Int {
         guard !dimensions.isEmpty else { return 0 }

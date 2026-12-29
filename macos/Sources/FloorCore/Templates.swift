@@ -4,7 +4,7 @@ import Foundation
 public enum Template: String, CaseIterable, Sendable {
     case empty, room, flat, house, office
     public var title: String { switch self { case .empty: "Empty plan"; case .room: "One room"; case .flat: "Small flat"; case .house: "Family house"; case .office: "Small office" } }
-    public var note: String { switch self { case .empty: "Start with nothing"; case .room: "4.5 × 3.5 m"; case .flat: "Two rooms, 54 m²"; case .house: "Two floors, 5 rooms"; case .office: "8 desks, meeting room" } }
+    public var note: String { switch self { case .empty: "Start with nothing"; case .room: "4.5 × 3.5 m"; case .flat: "Two rooms, 53 m²"; case .house: "Two floors, 156 m²"; case .office: "8 desks, meeting room" } }
 
     public func make(_ unit: LengthUnit) -> Project {
         var b = Builder()
@@ -71,8 +71,8 @@ private struct Builder {
         put("bath", 8625, 5100, 90); put("toilet", 8000, 3775); put("basin", 7200, 3740); put("washer", 7100, 5700, 180)
         for (x, y, a) in [(3200.0, 80.0, 0.0), (80, 2700, 270), (4720, 2500, 90), (8920, 400, 90), (4980, 2600, 270)] { put("socket2", x, y, a) }
         for (x, y, a) in [(4720.0, 4800.0, 90.0), (6500, 3320, 180), (6520, 5700, 90), (6780, 5150, 270)] { put("switch", x, y, a) }
-        for (x, y) in [(2400.0, 2100.0), (2400, 4700), (6500, 1200), (5750, 4400), (7800, 4700)] { put("ceilinglight", x, y) }
-        name("Living and kitchen", 3150, 4850, Self.wood, .planks); name("Bedroom", 6250, 1700, Self.soft); name("Hall", 5750, 4750, Self.hall); name("Bath", 7700, 5150, Self.tile, .tiles)
+        for (x, y) in [(2400.0, 2100.0), (2400, 4700), (6500, 1200), (5750, 4300), (7800, 4500)] { put("ceilinglight", x, y) }
+        name("Living and kitchen", 3500, 5250, Self.wood, .planks); name("Bedroom", 6250, 1700, Self.soft); name("Hall", 5750, 4750, Self.hall); name("Bath", 7750, 5150, Self.tile, .tiles)
         measure(0, 1100, 4800, 1100)
     }
     mutating func house() {
@@ -88,9 +88,9 @@ private struct Builder {
         put("desk", 9600, 6600, 90); put("officechair", 8850, 6600, 270); for x in [6000.0, 8300, 9100] { put("shelf", x, 7850, 180) }
         for (x, y, a) in [(4600.0, 80.0, 0.0), (80, 4000, 270), (5420, 7400, 90), (9920, 5400, 90), (5680, 6000, 270)] { put("socket2", x, y, a) }
         for (x, y, a) in [(5680.0, 900.0, 270.0), (5420, 5000, 90), (5680, 3600, 270), (7050, 5180, 0)] { put("switch", x, y, a) }
-        for (x, y) in [(1800.0, 2100.0), (2700, 5600), (7000, 2700), (9100, 1000), (7800, 6500)] { put("ceilinglight", x, y) }
+        for (x, y) in [(1800.0, 2100.0), (2700, 5600), (7000, 3000), (9100, 550), (7800, 7300)] { put("ceilinglight", x, y) }
         put("smoke", 7000, 3500)
-        name("Kitchen", 3900, 1900, Self.tile, .large); name("Living room", 3600, 4900, Self.wood, .herringbone); name("Hall", 6900, 2300, Self.hall, .large); name("WC", 9000, 1000, Self.tile, .tiles); name("Study", 7500, 6500, Self.wood, .planks)
+        name("Kitchen", 3900, 1900, Self.tile, .large); name("Living room", 3600, 4900, Self.wood, .herringbone); name("Hall", 6900, 2200, Self.hall, .large); name("WC", 9000, 1050, Self.tile, .tiles); name("Study", 7500, 6500, Self.wood, .planks)
 
         start("Upper floor", 10000, 8000, 360)
         wall(5550, -180, 5550, 8180); wall(-180, 4050, 5550, 4050); wall(5550, 2250, 10180, 2250); wall(5550, 5050, 10180, 5050)
@@ -101,7 +101,7 @@ private struct Builder {
         put("shower", 6050, 450); put("basin", 7000, 240); put("basin", 7700, 240); put("toilet", 8600, 275); put("bath", 9625, 1100, 90)
         put("singlebed", 9000, 7500, 90); put("desk", 9600, 6000, 90); put("officechair", 8850, 6000, 270); put("wardrobe", 5900, 7100, 270)
         for (x, y, a) in [(80.0, 1500.0, 270.0), (80, 4600, 270), (9920, 7000, 90)] { put("socket2", x, y, a) }
-        for (x, y) in [(2700.0, 2000.0), (2700, 6000), (7000, 3600), (7800, 1100), (7800, 6500)] { put("ceilinglight", x, y) }
+        for (x, y) in [(2700.0, 2000.0), (2700, 6000), (7700, 2900), (7800, 1100), (7800, 5800)] { put("ceilinglight", x, y) }
         name("Child 1", 3700, 2500, Self.soft, .planks); name("Parents", 3500, 6000, Self.wood, .planks); name("Bath", 8000, 1500, Self.tile, .tiles); name("Landing", 6700, 3500, Self.hall); name("Child 2", 7700, 6500, Self.soft, .planks)
         note("Stairs from below", 8250, 3700)
     }
@@ -117,7 +117,7 @@ private struct Builder {
         put("fridge", 7800, 7175, 180); put("sinkcabinet", 8500, 7200, 180); put("basecabinet", 9200, 7200, 180); put("toilet", 11725, 6900, 90); put("basin", 11760, 5700, 90)
         for (x, y, a) in [(80.0, 3600.0, 270.0), (3200, 80, 0), (11920, 1700, 90), (9620, 6500, 90)] { put("socket2", x, y, a) }
         for x in [80.0, 7320] { put("data", x, x < 100 ? 3900 : 3300, x < 100 ? 270 : 90) }
-        for (x, y) in [(2650.0, 2000.0), (2650, 5200), (5700, 3600), (9750, 1700), (9700, 4100), (8600, 6000), (10900, 6200)] { put("ceilinglight", x, y) }
+        for (x, y) in [(2650.0, 2000.0), (2650, 5200), (5700, 2700), (9750, 1700), (10900, 4100), (9300, 5500), (10300, 6900)] { put("ceilinglight", x, y) }
         name("Office", 5400, 3700, Self.wood, .carpet); name("Meeting", 11300, 1100, Self.soft, .carpet); name("Corridor", 9700, 4300, Self.hall); name("Tea kitchen", 8900, 6200, Self.tile, .tiles); name("WC", 10800, 6300, Self.tile, .tiles)
     }
 }

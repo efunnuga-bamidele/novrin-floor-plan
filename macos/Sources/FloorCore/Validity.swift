@@ -62,3 +62,19 @@ extension Floor {
 public enum Colour {
     public static func isValid(_ s: String) -> Bool { s.utf8.count == 6 && s.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) } }
 }
+/// What is typed or read from elsewhere.
+public enum Texts {
+    public static let longest = 300, longestNote = 2000
+    static func isHidden(_ s: Unicode.Scalar) -> Bool {
+        // Needed inside emoji and some scripts
+        if s.value == 0x200D || s.value == 0x200C || (0xFE00...0xFE0F).contains(s.value) { return false }
+        return switch s.properties.generalCategory {
+        case .control, .format, .lineSeparator, .paragraphSeparator, .surrogate, .privateUse, .unassigned: true
+        default: s.properties.isDefaultIgnorableCodePoint
+        }
+    }
+    /// One line without control characters, and not too long.
+    public static func line(_ s: String) -> String { cut(s.unicodeScalars.map { $0 == "\n" || $0 == "\t" || $0 == "\r" ? " " : $0 }.filter { !isHidden($0) }, longest) }
+    public static func note(_ s: String) -> String { cut(s.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars.map { $0 == "\r" || $0.value == 0x2028 || $0.value == 0x2029 ? "\n" : $0 == "\t" ? " " : $0 }.filter { $0 == "\n" || !isHidden($0) }, longestNote) }
+    private static func cut(_ s: [Unicode.Scalar], _ most: Int) -> String { var v = String.UnicodeScalarView(); v.append(contentsOf: s.prefix(most)); return String(v) }
+}
