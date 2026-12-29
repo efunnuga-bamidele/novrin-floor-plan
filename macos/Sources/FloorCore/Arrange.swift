@@ -14,7 +14,8 @@ struct P: Hashable, Comparable {
 /// Lays closed outlines on each other and finds what they cover, exactly.
 struct Arrange {
     enum Failure: Error { case tooMany, noEnd }
-    static let mostCrossings = 60_000, mostRounds = 40
+    /// `mostWork` counts comparisons: it ends soon with a file that was made to take hours.
+    static let mostCrossings = 60_000, mostRounds = 40, mostWork = 100_000_000
 
     /// A face without anything on it. `outer` turns to the right, `holes` to the left.
     struct Free { let outer: [P]; let holes: [[P]] }
@@ -58,7 +59,7 @@ struct Arrange {
     // MARK: Splitting
 
     private static func split(_ edges: inout [Edge: Int]) throws(Failure) -> Int {
-        var fresh = Set(edges.keys), all = 0
+        var fresh = Set(edges.keys), all = 0, work = 0
         for round in 1...mostRounds {
             // Only pairs with an edge that is new since the last round can cross
             let list = edges.keys.sorted { $0.a != $1.a ? $0.a < $1.a : $0.b < $1.b }
@@ -67,6 +68,8 @@ struct Arrange {
             for i in list.indices {
                 let e = list[i], low = min(e.a.y, e.b.y), high = max(e.a.y, e.b.y)
                 var kept = 0
+                work += active.count
+                if work > mostWork { throw .tooMany }
                 for k in active.indices {
                     let j = active[k], f = list[j]
                     if f.b.x < e.a.x { continue }
@@ -81,7 +84,7 @@ struct Arrange {
             }
             // The first time every edge is led through each grid cell where something begins, ends or crosses (snap rounding).
             // After that nothing crosses, apart from rounding of the crossings themselves; the next round looks.
-            if round == 1 { Self.lead(list, &cuts) }
+            if round == 1 { try Self.lead(list, &cuts, &work) }
             if cuts.isEmpty { return round }
             all += found
             fresh = []
@@ -100,7 +103,7 @@ struct Arrange {
         }
         throw .noEnd
     }
-    private static func lead(_ list: [Edge], _ cuts: inout [Int: [P]]) {
+    private static func lead(_ list: [Edge], _ cuts: inout [Int: [P]], _ work: inout Int) throws(Failure) {
         let size = 500_000
         struct Cell: Hashable { let x, y: Int }
         func cell(_ v: Int) -> Int { v >= 0 ? v / size : (v + 1) / size - 1 }
@@ -119,7 +122,12 @@ struct Arrange {
                     low = max(low, Int(min(y0, y1)) - 2); high = min(high, Int(max(y0, y1)) + 2)
                 }
                 guard low <= high else { continue }
-                for cy in cell(low - 1)...cell(high + 1) { for p in cells[Cell(x: cx, y: cy)] ?? [] where p != e.a && p != e.b && passes(e, p) { cuts[i, default: []].append(p) } }
+                for cy in cell(low - 1)...cell(high + 1) {
+                    let here = cells[Cell(x: cx, y: cy)] ?? []
+                    work += here.count + 1
+                    if work > mostWork { throw .tooMany }
+                    for p in here where p != e.a && p != e.b && passes(e, p) { cuts[i, default: []].append(p) }
+                }
             }
         }
     }

@@ -71,9 +71,9 @@ public struct FloorShape: Sendable {
 
     public init(_ floor: Floor) { self.init(floor.solid) }
     init(_ s: Floor.Solid) {
-        // What is no number, or beyond all limits, cannot be put on the grid; the plan is refused after this
-        func ok(_ p: V) -> Bool { abs(p.x) < 1e10 && abs(p.y) < 1e10 }
-        guard s.walls.allSatisfy({ ok($0.a) && ok($0.b) && abs($0.thickness) < 1e10 }), s.columns.allSatisfy({ $0.footprint.allSatisfy(ok) }) else { hasFailed = true; return }
+        // What is no number, or beyond all limits, cannot be compared in 64 bits; the plan is refused after this
+        func ok(_ p: V) -> Bool { abs(p.x) < Limits.reach * 1.1 && abs(p.y) < Limits.reach * 1.1 }
+        guard s.walls.allSatisfy({ ok($0.a) && ok($0.b) && abs($0.thickness) <= Limits.thickness.upperBound }), s.columns.allSatisfy({ $0.footprint.allSatisfy(ok) }) else { hasFailed = true; return }
         let (shapes, fills) = Self.shapes(s.walls)
         walls = shapes
         self.fills = fills
@@ -172,7 +172,8 @@ public struct FloorShape: Sendable {
 
     // MARK: Asking
 
-    /// The parts of a face of a wall that can be seen, as they are measured in the rooms.
+    /// The parts of a face of a wall that can be seen, from corner to corner, as they are measured in the rooms.
+    /// A face that goes on in the next wall of the same line is one length: that is what one measures there.
     public func faces(_ w: Wall, side: Int) -> [(V, V)] {
         let u = w.along, n = u.right * Double(side), o = w.a + n * (w.thickness / 2)
         var parts: [(Double, Double)] = []
@@ -181,9 +182,9 @@ public struct FloorShape: Sendable {
             // What is covered lies on the right of the way
             guard abs((p - o).dot(n)) < 0.01, abs((q - o).dot(n)) < 0.01, d.dot(u) * Double(side) < 0 else { continue }
             let s = (p - w.a).dot(u), t = (q - w.a).dot(u)
-            // Not what belongs to another wall in the same line
-            let low = max(min(s, t), -3 * w.thickness), high = min(max(s, t), w.length + 3 * w.thickness)
-            if high - low > 0.01 { parts.append((low, high)) }
+            let low = min(s, t), high = max(s, t)
+            // Not what belongs only to another wall in the same line
+            if min(high, w.length) - max(low, 0) > 0.01 { parts.append((low, high)) }
         } }
         return parts.sorted { $0.0 < $1.0 }.map { (o + u * $0.0, o + u * $0.1) }
     }

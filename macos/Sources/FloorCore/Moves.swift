@@ -80,7 +80,7 @@ extension Floor {
             guard w.length + l - now >= Limits.wallLength.lowerBound else { throw Refusal("That is too short for this wall.") }
             try f.set(length: w.length + l - now, of: id, moving: e)
         }
-        throw Refusal("This side cannot get exactly that length by moving one wall.")
+        throw Refusal("This side cannot get exactly that length by moving this end. Try the other end, or the next wall.")
     }
 
     /// Puts ends of walls elsewhere. Walls that end on a changed wall follow, and doors keep their place.
@@ -119,8 +119,10 @@ extension Floor {
             guard let was = old[doors[i].wall], let now = new[doors[i].wall], was != now else { continue }
             let half = doors[i].width / 2
             guard now.length >= 2 * half else { throw Refusal("The \(doors[i].kind.title.lowercased()) would no longer fit into its wall.") }
-            // Turned around when its corner was dragged across: then the door keeps its share
-            let at = now.along.dot(was.along) > 0 ? (was.point(doors[i].at) - now.a).dot(now.along) : doors[i].at / was.length * now.length
+            // In the same direction the door stays where it is; when the wall was turned around one end, it keeps its distance from there
+            let isSame = Self.same(now.along, was.along) && now.along.dot(was.along) > 0
+            let at = isSame ? (was.point(doors[i].at) - now.a).dot(now.along) : now.a == was.a ? doors[i].at : now.b == was.b ? now.length - (was.length - doors[i].at) : doors[i].at / was.length * now.length
+            if isSame || now.a == was.a || now.b == was.b { guard at - half > -1, at + half < now.length + 1 else { throw Refusal("The \(doors[i].kind.title.lowercased()) is in the way. Move it first.") } }
             doors[i].at = Grid.round(min(now.length - half, max(half, at)))
         }
         walls = walls.map { new[$0.id]! }

@@ -73,7 +73,8 @@ public enum Lengths {
         if case .value(let v) = r {
             let g = Grid.round(v)
             // What is shown for the ends of the range is taken as well
-            if g < range.lowerBound - 0.01 || g > range.upperBound + 0.01 { return .bad("Write \(Self.text(range.lowerBound, unit, comma: comma)) to \(Self.text(range.upperBound, unit, comma: comma)).") }
+            let near = unit == .ft ? inch / 32 + 0.001 : 0.01
+            if g < range.lowerBound - near || g > range.upperBound + near { return .bad("Write \(Self.text(range.lowerBound, unit, comma: comma)) to \(Self.text(range.upperBound, unit, comma: comma)).") }
             return .value(min(range.upperBound, max(range.lowerBound, g)))
         }
         return r

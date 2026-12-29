@@ -28,7 +28,7 @@ struct RoomsPage: View {
                                     let mine = model.shapes[f.id]?.rooms ?? []
                                     if p.floors.count > 1, !mine.isEmpty { row(f.name, "Together", Lengths.area(mine.reduce(0) { $0 + $1.area }, p.unit), "", isSum: true) }
                                 }
-                                row(p.floors.count > 1 ? "All floors" : "", "All together", Lengths.area(all.reduce(0) { $0 + $1.area }, p.unit), "", isSum: true)
+                                row(p.floors.count > 1 ? "All floors" : "", "All together", failed.isEmpty ? Lengths.area(all.reduce(0) { $0 + $1.area }, p.unit) : "not known", "", isSum: true)
                             }
                         }
                         .frame(width: g.size.width)

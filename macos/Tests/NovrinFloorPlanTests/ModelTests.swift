@@ -133,4 +133,18 @@ import Testing
         #expect(await until { !k.hasUnsaved })
         #expect(try Store.load(f).0 == m.project && m.floor.rooms[0].name == "Room 59")
     }
+    /// Save As to a place that does not answer: the old file goes on being saved.
+    @Test func afterAPlaceThatDoesNotAnswerTheOldFileIsSavedAgain() async throws {
+        let dir = folder(); defer { try? FileManager.default.removeItem(at: dir) }
+        let m = square(), k = Keeper(m, recovery: nil), f = dir.appendingPathComponent("a.nfloor")
+        (k.pause, k.latest) = (0.05, 0.1)
+        #expect(k.save(as: f))
+        m.change(room: m.floor.rooms[0].id, "Name") { $0.name = "Before" }
+        k.patience = 0
+        #expect(!k.save(as: dir.appendingPathComponent("b.nfloor")) && k.url == f)
+        k.patience = 10
+        #expect(await until { (try? Store.load(f).0.floors[0].rooms[0].name) == "Before" })
+        m.change(room: m.floor.rooms[0].id, "Name") { $0.name = "After" }
+        #expect(await until { (try? Store.load(f).0.floors[0].rooms[0].name) == "After" })
+    }
 }

@@ -23,9 +23,11 @@ A wall is a straight line from `a` to `b`, its middle line, with a thickness and
 
 **Moving.**
 - A wall whose ends touch others moves only across itself. Walls that go on in a straight line move with it. The walls at its ends keep their direction and get longer or shorter; walls that end on it follow. When three or more directions meet, the corner simply moves along.
-- A change that would turn a wall around, make it shorter than 10 mm, or squeeze out a door is refused; while dragging, the wall stops there.
+- A change that would turn a wall around, make it shorter than 10 mm, or reach the place of a door is refused; while dragging, the wall stops there. A door is never pushed along silently.
+- The length of a side is what one can measure there, from corner to corner, also when the side goes on in the next wall of the same line.
+- The Room tool gives exactly the typed inside. Where a side goes on from an existing wall, the new piece is as thick as that wall.
 - Typing a length moves the wall at the chosen end, with its neighbours, so a rectangle stays one.
-- Doors and windows keep their place in the room when an end of their wall moves. Electrical points on a face of the wall go along. Furniture stays.
+- Doors and windows keep their place in the room when an end of their wall moves; when the wall turns around one end, they keep their distance from that end. Electrical points on a face of the wall go along. Furniture stays.
 
 ## Rooms
 
@@ -42,7 +44,7 @@ A wall is a straight line from `a` to `b`, its middle line, with a thickness and
 2. Faces are traced around their edges; each knows how many outlines cover it. Covered by none and closed: a room or a gap. Islands are matched to the face around them.
 3. Edges between two solid faces are dropped, so the walls are drawn as one body.
 
-Rounding moves a line by at most 0.001 mm for each repetition: for a 10 m wall that is about 10 mm², a ten-thousandth of what is shown. More than 60,000 crossings, or no end after 40 repetitions, gives no rooms and says so; it never gives wrong ones.
+Rounding moves a line by at most 0.001 mm for each repetition: for a 10 m wall that is about 10 mm², a ten-thousandth of what is shown. More than 60,000 crossings, more than 100 million comparisons, or no end after 40 repetitions, gives no rooms and says so; it never gives wrong ones.
 
 **Names.** A name, colour and pattern belong to a point inside the room. After each change the rooms before and after are compared by how much they cover each other, and the names follow. When two rooms become one, the larger keeps its name; the other name sleeps in the file and comes back when its room does. A new room is called “Room 1” and so on.
 
@@ -84,7 +86,7 @@ Only of the drawing, and an empty list says “Nothing found by these checks”,
 | A thing is in a wall (more than 5 mm) | mistake |
 | A room has no door or opening | mistake |
 | Two doors or windows on each other; one lies across a wall that ends there | mistake |
-| A wall ends less than 100 mm before another wall | mistake |
+| A wall ends less than 100 mm before another wall, also in the same line | mistake |
 | Two walls lie on each other | look |
 | A small gap between walls | look |
 | Rooms could not be found | mistake |

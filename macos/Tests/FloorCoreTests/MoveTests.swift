@@ -56,10 +56,10 @@ func areas(_ f: Floor) -> [Double] { FloorShape(f).rooms.map(\.area) }
         #expect(f.opening(50)!.at == 3600 && f.opening(51)!.at == 1000)
         try f.move(wall: 11, by: V(500, 0))
         #expect(f.opening(50)!.at == 3600 && f.opening(51)!.at == 1500)
-        // Pushed along by the corner, then refused
-        try f.move(wall: 13, by: V(3500, 0))
-        #expect(f.opening(50)!.at == 442.5)
-        #expect(throws: Refusal.self) { try f.move(wall: 13, by: V(1300, 0)) }
+        // The corner stops at the door; it is never pushed along without a word
+        #expect(throws: Refusal.self) { try f.move(wall: 13, by: V(3500, 0)) }
+        try f.move(wall: 13, by: V(3100, 0))
+        #expect(f.opening(50)!.at == 500)
     }
     @Test func corners() throws {
         var f = oneRoom()

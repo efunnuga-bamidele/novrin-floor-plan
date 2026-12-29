@@ -1,31 +1,38 @@
 import Foundation
 
 extension Floor {
-    /// Four walls around an inside of this size. Where a wall already has its face there, it is used.
+    /// Four walls around an inside of exactly this size. Where a wall already has its face there, it is used, and what goes on from it is as thick as it is.
     public mutating func addRoom(_ p: V, _ q: V, thickness t: Double, newID: () -> Int) {
         let a = V(min(p.x, q.x), min(p.y, q.y)).onGrid, b = V(max(p.x, q.x), max(p.y, q.y)).onGrid
         // Clockwise: top, right, bottom, left. The inside is on the right.
         let c = [a, V(b.x, a.y), b, V(a.x, b.y)], old = walls
-        func side(_ i: Int) -> (at: V, u: V, there: [Wall]) {
+        func side(_ i: Int) -> (u: V, out: V, l: Double, there: [Wall]) {
             let u = (c[(i + 1) % 4] - c[i]).unit, out = -u.right, l = c[i].distance(c[(i + 1) % 4])
             let there = old.filter { w in
                 guard abs(w.along.cross(u)) < 1e-6, abs((w.a - c[i]).dot(out) - w.thickness / 2) < 1 else { return false }
                 let s = [(w.a - c[i]).dot(u), (w.b - c[i]).dot(u)]
                 return s.max()! > 1 && s.min()! < l - 1
             }
-            return (c[i] + out * (there.first.map { ($0.a - c[i]).dot(out) } ?? t / 2), u, there)
+            return (u, out, l, there)
         }
         let s = (0..<4).map(side)
-        func corner(_ i: Int) -> V { let j = (i + 3) % 4; return (Geo.meet(s[i].at, s[i].u, s[j].at, s[j].u) ?? c[i]).onGrid }
+        /// How far out the middle line is at this place of a side, and how thick a wall there is: as the nearest one in the same line
+        func line(_ i: Int, _ x: Double) -> (out: Double, thickness: Double) {
+            func away(_ w: Wall) -> Double { let y = [(w.a - c[i]).dot(s[i].u), (w.b - c[i]).dot(s[i].u)].sorted(); return max(y[0] - x, x - y[1], 0) }
+            guard let w = s[i].there.min(by: { away($0) < away($1) }) else { return (t / 2, t) }
+            return ((w.a - c[i]).dot(s[i].out), w.thickness)
+        }
+        /// Along side `i`, from its corner: where the middle lines of the sides before and after are
+        func ends(_ i: Int) -> (Double, Double) { let j = (i + 3) % 4, k = (i + 1) % 4; return (-line(j, s[j].l).out, s[i].l + line(k, 0).out) }
         for i in 0..<4 {
-            let from = corner(i), to = corner((i + 1) % 4), l = from.distance(to)
+            let u = s[i].u
             // What is there already is left out
-            var parts = [(0.0, l)]
+            var parts = [ends(i)]
             for w in s[i].there {
-                let x = [(w.a - from).dot(s[i].u), (w.b - from).dot(s[i].u)].sorted()
+                let x = [(w.a - c[i]).dot(u), (w.b - c[i]).dot(u)].sorted()
                 parts = parts.flatMap { p in [(p.0, min(p.1, x[0])), (max(p.0, x[1]), p.1)] }.filter { $0.1 - $0.0 > 1 }
             }
-            for x in parts { let w = Wall(id: newID(), from + s[i].u * x.0, from + s[i].u * x.1, thickness: t); if w.length >= Limits.wallLength.lowerBound { walls.append(w) } }
+            for x in parts { let m = line(i, (x.0 + x.1) / 2), o = c[i] + s[i].out * m.out, w = Wall(id: newID(), (o + u * x.0).onGrid, (o + u * x.1).onGrid, thickness: m.thickness); if w.length >= Limits.wallLength.lowerBound { walls.append(w) } }
         }
     }
     /// Takes objects out, and what cannot be without them.

@@ -142,6 +142,9 @@ private final class Box<T>: @unchecked Sendable { var value: T? }
         if save(in: f) { return true }
         // The plan stays with its old file, and the user sees why
         (file, url) = old
+        // The late answer of the other place says nothing about the old file, which goes on being saved by itself
+        isSaving = false
+        if file != nil, hasUnsaved { changed() }
         return false
     }
     private func save(in f: File) -> Bool {

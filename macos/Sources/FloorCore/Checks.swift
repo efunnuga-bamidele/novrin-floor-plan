@@ -83,7 +83,12 @@ public enum Checks {
             let tip = p + out * 1
             guard !outlines.contains(where: { $0.wall.id != w.id && $0.box.insetBy(dx: -2, dy: -2).contains(tip.point) && (Geo.contains($0.outline, tip) || Geo.contains($0.outline, p)) }) else { continue }
             let reach = CGRect(x: p.x - 100, y: p.y - 100, width: 200, height: 200)
-            if let n = outlines.filter({ $0.wall.id != w.id && $0.box.intersects(reach) }).map({ o in (o.wall, o.outline.indices.reduce(Double.infinity) { min($0, Geo.distance(p, o.outline[$1], o.outline[($1 + 1) % 6])) }) }).min(by: { $0.1 < $1.1 }), n.1 < 100, abs(n.0.along.cross(w.along)) > 0.1 {
+            // A wall beside this one is not meant, one in front of its end is, also in the same line
+            func isAhead(_ o: Wall, _ outline: [V]) -> Bool {
+                if abs(o.along.cross(w.along)) > 0.1 { return true }
+                return [-0.45, 0, 0.45].contains { k in let q = p + out.right * (k * w.thickness); return outline.indices.contains { Geo.cross(q, q + out * 100, outline[$0], outline[($0 + 1) % outline.count]) } }
+            }
+            if let n = outlines.filter({ $0.wall.id != w.id && $0.box.intersects(reach) && isAhead($0.wall, $0.outline) }).map({ o in (o.wall, o.outline.indices.reduce(Double.infinity) { min($0, Geo.distance(p, o.outline[$1], o.outline[($1 + 1) % 6])) }) }).min(by: { $0.1 < $1.1 }), n.1 < 100 {
                 say(.mistake, .nearlyJoined, "A wall ends \(Lengths.text(n.1, unit)) before another one. Rooms are open there.", [w.id, n.0.id], p)
             }
         } }

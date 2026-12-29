@@ -16,8 +16,10 @@ public enum Lists {
     }
     /// One row for each floor, and one for all.
     public static func sums(_ p: Project, _ shapes: [Int: FloorShape]) -> [[String]] {
-        let all = p.floors.map { f in (f.name, (shapes[f.id] ?? FloorShape(f)).rooms.reduce(0) { $0 + $1.area }, (shapes[f.id] ?? FloorShape(f)).rooms.count) }
-        return [["Floor", "Rooms", "Floor area together"]] + all.map { [$0.0, "\($0.2)", Lengths.area($0.1, p.unit)] } + (all.count > 1 ? [["All floors", "\(all.reduce(0) { $0 + $1.2 })", Lengths.area(all.reduce(0) { $0 + $1.1 }, p.unit)]] : [])
+        let all = p.floors.map { f in let s = shapes[f.id] ?? FloorShape(f); return (f.name, s.rooms.reduce(0) { $0 + $1.area }, s.rooms.count, s.hasFailed) }
+        // A sum with something missing would look complete
+        let isKnown = !all.contains { $0.3 }, no = "not known"
+        return [["Floor", "Rooms", "Floor area together"]] + all.map { $0.3 ? [$0.0, no, no] : [$0.0, "\($0.2)", Lengths.area($0.1, p.unit)] } + (all.count > 1 ? [["All floors", isKnown ? "\(all.reduce(0) { $0 + $1.2 })" : no, isKnown ? Lengths.area(all.reduce(0) { $0 + $1.1 }, p.unit) : no]] : [])
     }
 
     // MARK: CSV
