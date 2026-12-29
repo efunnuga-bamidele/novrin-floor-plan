@@ -50,10 +50,14 @@ struct ValueEntry<Value: Equatable & Sendable>: View {
     var tell: (String) -> Void = { _ in }
     @State private var text = ""
     @State private var start: Value?
+    /// What is in use now. `value` can be older: it comes with the next drawing, and keys can follow each other faster.
+    @State private var latest: Value?
+    /// Counts up when typing ends. With the next drawing the field shows what the plan made of the value.
+    @State private var ends = 0
     @State private var problem: String?
     @FocusState private var focused: Bool
 
-    private var shown: String { value.map(show) ?? "" }
+    private func shown(_ v: Value?) -> String { v.map(show) ?? "" }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if !inTable { FieldTitle(title) }
@@ -64,27 +68,33 @@ struct ValueEntry<Value: Equatable & Sendable>: View {
             }
             if let problem, !inTable { Text(problem).font(.system(size: 11.5)).foregroundStyle(Color(hex: 0xFFB4A8)).fixedSize(horizontal: false, vertical: true) }
         }
-        .onAppear { (text, start) = (shown, value) }
-        // ↩ says that this is meant
-        .onSubmit { (text, start, problem) = (shown, value, nil) }
+        .onAppear { (text, start, latest) = (shown(value), value, value) }
+        // ↩ says that this is meant. It can come before the change of the text was looked at
+        .onSubmit { typed(); (text, start, problem) = (shown(latest), latest, nil); ends += 1 }
         .onChange(of: text) { if focused { typed() } }
-        .onChange(of: value) { if !focused { (text, start) = (shown, value) } }
-        .onChange(of: focused) { if focused { start = value } else { (text, start, problem) = (shown, value, nil) } }
+        .onChange(of: value) { latest = value; if !focused { (text, start) = (shown(value), value) } }
+        .onChange(of: focused) { if focused { start = latest } else { (text, start, problem) = (shown(latest), latest, nil); ends += 1 } }
+        .onChange(of: ends) { (text, start, latest) = (shown(value), value, value) }
     }
     private func typed() {
-        guard text != shown else { problem = nil; return }
+        guard text != shown(latest) else { problem = nil; return }
         var r = read(text)
         if r == .empty, isNeeded { r = .bad("Write a value.") }
         var why: String?
         switch r {
-        case .empty: if value != nil { why = set(nil) }
-        case .value(let v): if v != value { why = set(v) }
+        case .empty: if latest != nil { why = take(nil) }
+        case .value(let v): if v != latest { why = take(v) }
         case .bad(let w): why = w
         }
         problem = why
         guard let why else { return }
         if inTable { tell("“\(text.prefix(30))” is not taken. \(why)") }
-        if value != start { _ = set(start) }
+        if latest != start { _ = take(start) }
+    }
+    private func take(_ v: Value?) -> String? {
+        let why = set(v)
+        if why == nil { latest = v }
+        return why
     }
 }
 extension ValueEntry where Value == Double {

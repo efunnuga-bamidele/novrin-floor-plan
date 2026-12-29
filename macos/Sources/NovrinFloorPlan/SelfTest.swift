@@ -76,6 +76,8 @@ import PDFKit
         w.setFrameAutosaveName("")
         w.setContentSize(NSSize(width: 1360, height: 850))
         w.alphaValue = 0
+        // The real mouse passes over it while somebody works on this Mac
+        w.ignoresMouseEvents = true
         w.orderFrontRegardless()
         w.makeKey()
         await rest(0.4)
@@ -185,6 +187,22 @@ import PDFKit
         await click(m.floor.thing(chair.id)!.at)
         await focus("Width"); await write("95 cm")
         say("a size with its own unit", m.floor.thing(chair.id)?.width == 950)
+        // Return can come before the window was drawn again, as on a busy Mac: the keys then follow each other without a pause
+        func atOnce(_ all: [String], return end: Bool) async {
+            guard let v = w.firstResponder as? NSTextView else { return say("a field is being typed in", false) }
+            for s in all { v.selectAll(nil); v.insertText(s, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            if end { NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!) }
+            await rest(0.3)
+        }
+        await focus("Width"); await atOnce(["1.1 m"], return: true)
+        say("a new size stays when Return follows at once", m.floor.thing(chair.id)?.width == 1100)
+        say("and the field shows it", fields(w.contentView!).first { $0.accessibilityLabel() == "Width" }?.stringValue.hasPrefix("1.1") == true)
+        await focus("Width"); await atOnce(["70 cm", "1.2 m", "95 cm"], return: true)
+        say("the last of several quick ones counts", m.floor.thing(chair.id)?.width == 950)
+        await focus("Width"); await atOnce(["1.3 m"], return: false); await atOnce(["95 cm"], return: true)
+        say("and so does the old size, typed again", m.floor.thing(chair.id)?.width == 950)
+        await focus("Width"); await atOnce(["nonsense"], return: true)
+        say("what cannot be read leaves the size as it was", m.floor.thing(chair.id)?.width == 950)
         d.holder.focus()
         c.carryNew("shelf", fromTop: { let v = c.convert(c.toView(V(q.minX - 60, q.midY)), to: nil); return CGPoint(x: v.x, y: w.contentView!.bounds.height - v.y) }(), letGo: true)
         await rest()
