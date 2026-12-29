@@ -138,7 +138,9 @@ extension Floor {
             for now in changed {
                 let was = before[now.id]!, s = (back - was.a).dot(was.along), side = (back - was.a).dot(was.along.right) > 0 ? 1.0 : -1.0
                 guard s >= 0, s <= was.length, abs(abs((back - was.a).dot(was.along.right)) - was.thickness / 2) < 5, away.dot(was.along.right) * side > 0.999 else { continue }
-                let u = min(now.length, max(0, (was.point(s) - now.a).dot(now.along))), n = now.along.right * side
+                // As doors do
+                let x = Self.same(now.along, was.along) && now.along.dot(was.along) > 0 ? (was.point(s) - now.a).dot(now.along) : now.a == was.a ? s : now.b == was.b ? now.length - (was.length - s) : s / was.length * now.length
+                let u = min(now.length, max(0, x)), n = now.along.right * side
                 things[i].angle = Grid.round(Angle.whole(V(n.y, -n.x).degrees))
                 things[i].at = (now.point(u) + n * (now.thickness / 2 + t.depth / 2)).onGrid
                 break

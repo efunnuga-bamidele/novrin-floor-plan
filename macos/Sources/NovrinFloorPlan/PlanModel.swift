@@ -115,12 +115,14 @@ enum Tool: Hashable {
 
     /// The only way the project changes. Changes with the same `key` one after another are one step for undo.
     /// What is not possible is refused as a whole; then the words say why.
-    @discardableResult func attempt(_ title: String, key: String? = nil, _ change: (inout Project) throws -> Void) -> String? {
+    @discardableResult func attempt(_ title: String, key: String? = nil, isWhole: Bool = false, _ change: (inout Project) throws -> Void) -> String? {
         // While typing goes on, each key press counts from how it was before: “2” on the way to “24” must not leave its marks
         let goesOn = key != nil && key == lastKey && !undos.isEmpty, base = goesOn ? undos.last!.project : project
         var new = base, s = goesOn ? lastShapes : shapes
         do { try change(&new) } catch { let why = (error as? Refusal)?.text ?? (error as? Trouble)?.text ?? error.localizedDescription; said = "Not changed. \(why)"; return why }
-        let words = new.settle(from: base, shapes: &s)
+        // A plan that is taken over as a whole has its names in their places; the one before says nothing about them
+        if isWhole { s = [:] }
+        let words = new.settle(from: isWhole ? nil : base, shapes: &s)
         if let p = new.problem { said = "Not changed. \(p)"; return p }
         guard new != project else { return nil }
         if goesOn, base == new {
@@ -180,9 +182,9 @@ enum Tool: Hashable {
         said = "\(back ? "Undone" : "Done again"): \(s.title)"
     }
     var canGoBack: Bool { opened != project }
-    func goBackToOpened() { let o = opened; perform("Go back to how it was opened") { $0 = o } }
+    func goBackToOpened() { let o = opened; attempt("Go back to how it was opened", isWhole: true) { $0 = o } }
     /// After a new version was read from the file.
-    func replace(_ p: Project) { perform("Read the file again") { $0 = p }; opened = p }
+    func replace(_ p: Project) { attempt("Read the file again", isWhole: true) { $0 = p }; opened = p }
     func say(_ s: String) { said = s }
     /// The next change is a step of its own.
     func endStep() { lastKey = nil }

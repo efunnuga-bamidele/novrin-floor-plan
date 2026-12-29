@@ -70,12 +70,12 @@ import Testing
             f.things = (0..<10_000).map { Thing(id: $0 + 10, kind: "roundcolumn", at: V(Double($0 % across) * 11, Double($0 / across) * 11)) }
             for i in f.things.indices { (f.things[i].width, f.things[i].depth) = (10, 10) }
             #expect(f.things[0].isColumn)
-            let start = ContinuousClock.now
-            let s = FloorShape(f)
-            let time = start.duration(to: .now)
-            print("    10,000 columns, \(across) in a row: \(time), rooms given up: \(s.hasFailed)")
-            #expect(time < .seconds(30))
+            // With a hundredth of the usual limit, so that the test is quick. With the full one the finished app gives up after 0.6 s
+            #expect(throws: Arrange.Failure.tooMany) { try Arrange(f.things.map { $0.footprint.map(P.init) }, mostWork: Arrange.mostWork / 100) }
         }
+        #expect(Arrange.mostWork <= 100_000_000)
+        // What is given up is said, never shown as a plan without rooms
+        #expect(Checks.run(floor([(.nan, 0, 1, 0, 100)]), FloorShape(floor([(.nan, 0, 1, 0, 100)])), .m).contains { $0.rule == .failed })
     }
     @Test func aGapInOneLineIsFound() {
         var f = floor([(0, 0, 2000, 0, 200), (2050, 0, 4200, 0, 200), (4200, 0, 4200, 3200, 200), (4200, 3200, 0, 3200, 200), (0, 3200, 0, 0, 200)])
@@ -130,5 +130,26 @@ import Testing
         let start = ContinuousClock.now, s = FloorShape(floor(l))
         print("    \(l.count) walls, columns, \(s.rooms.count) rooms: \(start.duration(to: .now))")
         #expect(l.count == 2_000 && !s.hasFailed && s.rooms.count == 1_040)
+    }
+    @Test func aShortSlantedWallHasItsLengthToo() {
+        for degrees in stride(from: 1.0, to: 90, by: 1) { for short in [50.0, 150, 300, 700] {
+            let u = V.direction(degrees), n = u.right, a = V(1000, 1000), b = (a + u * short).onGrid, c = (a + u * 12_000).onGrid
+            let d = (c + n * 4000).onGrid, e = (a + n * 4000).onGrid
+            let f = floor([(a.x, a.y, b.x, b.y, 200), (b.x, b.y, c.x, c.y, 200), (c.x, c.y, d.x, d.y, 200), (d.x, d.y, e.x, e.y, 200), (e.x, e.y, a.x, a.y, 200)])
+            // 50 mm are hidden in the corner of the thick wall: nothing to measure on the inside
+            if short == 50 { #expect(lengths(f, f.walls[0], 1).isEmpty) }
+            for w in short == 50 ? f.walls[1...1] : f.walls[0...1] { let l = lengths(f, w, 1); #expect(l.count == 1 && near(l.first ?? 0, 11_800, 0.05), "\(degrees)° \(short): \(l)") }
+        } }
+    }
+    @Test func aSocketTurnsWithItsWallAsADoorDoes() throws {
+        var f = floor([(0, 0, 4200, 0, 200)])
+        f.things = [Thing(id: 60, kind: "socket", at: V(2000, 0))]
+        f.things[0].at = V(2000, 100 + f.things[0].depth / 2)
+        var p = Project(floors: [f]), s = p.shapes()
+        let old = p
+        try p.floors[0].move(corner: V(4200, 0), to: V(0, 4200))
+        _ = p.settle(from: old, shapes: &s)
+        let t = p.floors[0].things[0]
+        #expect(near(t.at.y, 2000) && near(abs(t.at.x), 100 + t.depth / 2), "\(t.at)")
     }
 }

@@ -25,7 +25,7 @@ A wall is a straight line from `a` to `b`, its middle line, with a thickness and
 - A wall whose ends touch others moves only across itself. Walls that go on in a straight line move with it. The walls at its ends keep their direction and get longer or shorter; walls that end on it follow. When three or more directions meet, the corner simply moves along.
 - A change that would turn a wall around, make it shorter than 10 mm, or reach the place of a door is refused; while dragging, the wall stops there. A door is never pushed along silently.
 - The length of a side is what one can measure there, from corner to corner, also when the side goes on in the next wall of the same line.
-- The Room tool gives exactly the typed inside. Where a side goes on from an existing wall, the new piece is as thick as that wall.
+- The Room tool gives exactly the typed inside. Where a side goes on from an existing wall, the new piece is as thick as that wall. An existing face less than 1 mm from the typed line is used as it is.
 - Typing a length moves the wall at the chosen end, with its neighbours, so a rectangle stays one.
 - Doors and windows keep their place in the room when an end of their wall moves; when the wall turns around one end, they keep their distance from that end. Electrical points on a face of the wall go along. Furniture stays.
 
@@ -46,7 +46,7 @@ A wall is a straight line from `a` to `b`, its middle line, with a thickness and
 
 Rounding moves a line by at most 0.001 mm for each repetition: for a 10 m wall that is about 10 mm², a ten-thousandth of what is shown. More than 60,000 crossings, more than 100 million comparisons, or no end after 40 repetitions, gives no rooms and says so; it never gives wrong ones.
 
-**Names.** A name, colour and pattern belong to a point inside the room. After each change the rooms before and after are compared by how much they cover each other, and the names follow. When two rooms become one, the larger keeps its name; the other name sleeps in the file and comes back when its room does. A new room is called “Room 1” and so on.
+**Names.** A name, colour and pattern belong to a point inside the room. When a whole plan is taken over (go back to how it was opened, read the file again), these points alone decide. After each change the rooms before and after are compared by how much they cover each other, and the names follow. When two rooms become one, the larger keeps its name; the other name sleeps in the file and comes back when its room does. A new room is called “Room 1” and so on.
 
 **Worked by hand (used by the tests):**
 1. Middle lines 4,200 × 3,200, walls 200: inside 4,000 × 3,000, area 12.00 m², outline 14.00 m.

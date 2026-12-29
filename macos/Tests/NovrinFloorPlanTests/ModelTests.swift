@@ -88,6 +88,26 @@ import Testing
         m.pick([w.id]); m.delete()
         #expect(m.floor.openings.isEmpty)
     }
+    /// Found by a reviewer: the names went by the rooms of the plan that was left.
+    @Test func goingBackPutsEveryNameInItsRoom() {
+        for reads in [false, true] {
+            var p = Project(floors: [Floor(id: 1, name: "Ground floor")]), shapes: [Int: FloorShape] = [:], n = 10
+            func id() -> Int { n += 1; return n }
+            p.floors[0].addRoom(V(0, 0), V(2000, 3000), thickness: 100, newID: id)
+            p.floors[0].addRoom(V(2100, 0), V(6000, 3000), thickness: 100, newID: id)
+            _ = p.settle(from: nil, shapes: &shapes)
+            for i in p.floors[0].rooms.indices { p.floors[0].rooms[i].name = p.floors[0].rooms[i].at.x < 2050 ? "Bath" : "Living" }
+            let m = PlanModel(p), middle = m.floor.walls.first { $0.a.x == 2050 && $0.b.x == 2050 }!.id, start = m.project
+            func areas() -> [String: Double] { Dictionary(uniqueKeysWithValues: Lists.rooms(m.project, m.shapes).map { ($0.name, ($0.area / 1e4).rounded() / 100) }) }
+            #expect(areas() == ["Bath": 6, "Living": 11.7])
+            #expect(m.edit("Move") { try $0.move(wall: middle, by: V(2000, 0)) } == nil)
+            #expect(m.edit("Delete") { $0.delete([middle]) } == nil && areas().count == 1)
+            if reads { m.replace(start) } else { m.goBackToOpened() }
+            #expect(areas() == ["Bath": 6, "Living": 11.7] && m.project == start, "\(areas())")
+            m.undo()
+            #expect(areas().count == 1)
+        }
+    }
     @Test func undoStopsAt200() {
         let m = square(), id = m.floor.rooms[0].id
         for i in 0..<250 { m.endStep(); m.change(room: id, "Name") { $0.name = "\(i)" } }

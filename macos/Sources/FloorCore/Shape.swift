@@ -180,9 +180,12 @@ public struct FloorShape: Sendable {
         for l in borders { for i in l.indices {
             let p = l[i], q = l[(i + 1) % l.count], d = q - p
             // What is covered lies on the right of the way
-            guard abs((p - o).dot(n)) < 0.01, abs((q - o).dot(n)) < 0.01, d.dot(u) * Double(side) < 0 else { continue }
+            guard d.dot(u) * Double(side) < 0, abs(d.unit.cross(u)) < 0.001 else { continue }
             let s = (p - w.a).dot(u), t = (q - w.a).dot(u)
             let low = min(s, t), high = max(s, t)
+            // It has to lie on this wall. Further on it may be a hair beside the line, since ends of walls are rounded
+            func off(_ x: Double) -> Double { abs((p + d * ((x - s) / (t - s)) - o).dot(n)) }
+            guard off(max(low, min(high, 0))) < 0.01, off(max(low, min(high, w.length))) < 0.01 else { continue }
             // Not what belongs only to another wall in the same line
             if min(high, w.length) - max(low, 0) > 0.01 { parts.append((low, high)) }
         } }
