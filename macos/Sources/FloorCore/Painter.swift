@@ -135,7 +135,7 @@ public struct Painter: Sendable {
     private func walls(_ f: Floor, _ shape: FloorShape, _ c: CGContext) {
         c.setFillColor(look.wall)
         if shape.hasFailed {
-            for w in f.walls { c.addPath(Self.path([shape.walls[w.id]!.outline])); c.fillPath() }
+            for w in f.walls { if let o = shape.walls[w.id]?.outline { c.addPath(Self.path([o])); c.fillPath() } }
             for t in shape.fills { c.addPath(Self.path([t])); c.fillPath() }
         } else { c.addPath(Self.path(shape.borders)); c.fillPath(using: .evenOdd) }
     }

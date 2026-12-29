@@ -32,6 +32,8 @@ public enum Checks {
         var all: [Finding] = []
         func say(_ k: Finding.Kind, _ r: Finding.Rule, _ t: String, _ ids: [Int], _ at: V?) { if all.count < most { all.append(Finding(kind: k, rule: r, text: t, floor: f.id, ids: ids, at: at)) } }
         if s.hasFailed { say(.mistake, .failed, "The rooms could not be found, because too many walls cross here. Areas are missing.", [], nil) }
+        // Without outlines there is nothing to look at
+        guard f.walls.allSatisfy({ s.walls[$0.id] != nil }) else { return all }
         let walls = Dictionary(uniqueKeysWithValues: f.walls.map { ($0.id, $0) })
         let outlines = f.walls.map { (wall: $0, outline: s.walls[$0.id]!.outline, box: Geo.box(s.walls[$0.id]!.outline)) }
 
